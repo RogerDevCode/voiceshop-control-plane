@@ -20,3 +20,8 @@ La API expone health, lifecycle de tenants y auditoría. La autenticación
 inicial de plataforma usa `X-Platform-Actor-ID` y
 `X-Platform-Permissions`; se reemplazará por el adaptador de identidad formal
 en una fase posterior.
+
+El bootstrap manual de runtimes usa `POST /v1/tenants/{tenant_id}/activation-key`,
+`POST /v1/tenant-installations/register` y
+`GET /v1/tenants/{tenant_id}/installation`. La clave se almacena únicamente
+como hash y se puede redimir una sola vez.

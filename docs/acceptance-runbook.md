@@ -39,6 +39,21 @@ Ruff sin errores, Pyright con cero errores y todas las pruebas exitosas.
 6. Consultar `/audit`: deben existir acciones para cada comando, incluidas las
    operaciones rechazadas.
 
+## Registro manual de instalación
+
+1. El administrador emite una clave con
+   `POST /v1/tenants/{tenant_id}/activation-key`.
+2. El valor de `activation_key` se entrega una sola vez al runtime aislado.
+3. El runtime llama a `POST /v1/tenant-installations/register` con su proyecto
+   Compose y URLs no sensibles.
+4. El administrador verifica el resultado con
+   `GET /v1/tenants/{tenant_id}/installation`.
+5. Reutilizar la clave con una nueva operación debe fallar y no crear otra
+   instalación.
+
+El control plane no ejecuta Docker ni recibe secretos del runtime en este
+flujo.
+
 ## Backup y restore de prueba
 
 El procedimiento usa una base temporal para no alterar la base de desarrollo:

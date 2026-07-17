@@ -17,6 +17,8 @@ class PlatformPermission(StrEnum):
     TENANT_DECOMMISSION = "tenant:decommission"
     TENANT_READ = "tenant:read"
     AUDIT_READ = "audit:read"
+    INSTALLATION_KEY_ISSUE = "installation:key:issue"
+    INSTALLATION_READ = "installation:read"
 
 
 @dataclass(frozen=True, slots=True)

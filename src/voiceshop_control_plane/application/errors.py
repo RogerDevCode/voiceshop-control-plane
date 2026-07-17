@@ -47,3 +47,20 @@ class IdempotencyConflict(ApplicationError):
             code="TENANT_IDEMPOTENCY_CONFLICT",
             message="Idempotency key was already used with a different payload.",
         )
+
+
+class ActivationKeyInvalidError(ApplicationError):
+    """Raised when an activation key cannot be redeemed."""
+
+    def __init__(self) -> None:
+        super().__init__(code="ACTIVATION_KEY_INVALID", message="Activation key is invalid.")
+
+
+class InstallationAlreadyRegisteredError(ApplicationError):
+    """Raised when a tenant already has an installation."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="INSTALLATION_ALREADY_REGISTERED",
+            message="Tenant installation is already registered.",
+        )

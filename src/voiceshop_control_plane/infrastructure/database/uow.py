@@ -9,6 +9,10 @@ from voiceshop_control_plane.infrastructure.database.audit import SqlAlchemyAudi
 from voiceshop_control_plane.infrastructure.database.idempotency import (
     SqlAlchemyIdempotencyRepository,
 )
+from voiceshop_control_plane.infrastructure.database.installations import (
+    SqlAlchemyActivationKeyRepository,
+    SqlAlchemyInstallationRepository,
+)
 from voiceshop_control_plane.infrastructure.database.repositories import SqlAlchemyTenantRepository
 
 
@@ -42,6 +46,22 @@ class SqlAlchemyUnitOfWork:
         if self._session is None:
             raise RuntimeError("Unit of work is not active")
         return SqlAlchemyAuditRepository(self._session)
+
+    @property
+    def activation_keys(self) -> SqlAlchemyActivationKeyRepository:
+        """Return the activation key repository."""
+
+        if self._session is None:
+            raise RuntimeError("Unit of work is not active")
+        return SqlAlchemyActivationKeyRepository(self._session)
+
+    @property
+    def installations(self) -> SqlAlchemyInstallationRepository:
+        """Return the installation repository."""
+
+        if self._session is None:
+            raise RuntimeError("Unit of work is not active")
+        return SqlAlchemyInstallationRepository(self._session)
 
     async def __aenter__(self) -> Self:
         self._session = self._session_factory()

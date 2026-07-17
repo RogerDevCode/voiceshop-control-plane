@@ -6,6 +6,9 @@ from uuid import UUID
 from fastapi import Header, HTTPException, Request
 
 from voiceshop_control_plane.application.authorization import PlatformActor, PlatformPermission
+from voiceshop_control_plane.application.installations.services import (
+    InstallationApplicationService,
+)
 from voiceshop_control_plane.application.tenants.services import TenantApplicationService
 
 
@@ -13,6 +16,12 @@ def get_service(request: Request) -> TenantApplicationService:
     """Resolve the application service stored by the app factory."""
 
     return cast(TenantApplicationService, request.app.state.tenant_service)
+
+
+def get_installation_service(request: Request) -> InstallationApplicationService:
+    """Resolve the installation service stored by the app factory."""
+
+    return cast(InstallationApplicationService, request.app.state.installation_service)
 
 
 async def get_platform_actor(

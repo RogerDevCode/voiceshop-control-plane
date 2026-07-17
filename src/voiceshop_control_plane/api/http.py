@@ -13,9 +13,17 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from voiceshop_control_plane.api.dependencies import get_platform_actor, get_service
+from voiceshop_control_plane.api.dependencies import (
+    get_installation_service,
+    get_platform_actor,
+    get_service,
+)
 from voiceshop_control_plane.application.authorization import PlatformActor
 from voiceshop_control_plane.application.errors import ApplicationError
+from voiceshop_control_plane.application.installations.services import (
+    ActivationKeyResult,
+    InstallationApplicationService,
+)
 from voiceshop_control_plane.application.results import TenantCommandResult
 from voiceshop_control_plane.application.tenants.commands import (
     CommandMetadata,
@@ -25,13 +33,18 @@ from voiceshop_control_plane.application.tenants.commands import (
 from voiceshop_control_plane.application.tenants.services import TenantApplicationService
 from voiceshop_control_plane.config import Settings
 from voiceshop_control_plane.contracts.http import (
+    ActivationKeyResponse,
     AuditRecordResponse,
     CommandResultResponse,
     CreateTenantRequest,
     HealthResponse,
+    InstallationResponse,
+    IssueActivationKeyRequest,
+    RegisterInstallationRequest,
     TenantTransitionRequest,
 )
 from voiceshop_control_plane.contracts.tenants import ErrorDetail, ErrorResponse, TenantResponse
+from voiceshop_control_plane.domain.installations.entity import TenantInstallation
 from voiceshop_control_plane.domain.ports.audit import AuditRecord
 from voiceshop_control_plane.domain.shared.ids import IdempotencyKey, TenantId, TenantSlug
 from voiceshop_control_plane.domain.tenants.entity import Tenant
@@ -90,6 +103,32 @@ def _audit_response(record: AuditRecord) -> AuditRecordResponse:
         correlation_id=record.correlation_id,
         payload_hash=record.payload_hash,
         occurred_at=record.occurred_at,
+    )
+
+
+def _activation_key_response(result: ActivationKeyResult) -> ActivationKeyResponse:
+    return ActivationKeyResponse(
+        key_id=result.key_id,
+        tenant_id=result.tenant_id,
+        expires_at=result.expires_at,
+        activation_key=result.key,
+    )
+
+
+def _installation_response(installation: TenantInstallation) -> InstallationResponse:
+    typed = installation
+    return InstallationResponse(
+        installation_id=typed.installation_id,
+        tenant_id=typed.tenant_id,
+        compose_project=typed.compose_project,
+        api_base_url=typed.api_base_url,
+        webhook_base_url=typed.webhook_base_url,
+        runtime_version=typed.runtime_version,
+        status=typed.status.value,
+        registered_at=typed.registered_at,
+        last_health_at=typed.last_health_at,
+        created_at=typed.created_at,
+        updated_at=typed.updated_at,
     )
 
 
@@ -295,6 +334,61 @@ async def list_tenant_audit(
     return [_audit_response(record) for record in records]
 
 
+async def issue_activation_key(
+    tenant_id: UUID,
+    payload: IssueActivationKeyRequest,
+    actor: PlatformActor = Depends(get_platform_actor),
+    service: InstallationApplicationService = Depends(get_installation_service),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=255),
+    request_id: UUID | None = Header(default=None, alias="X-Request-ID"),
+) -> ActivationKeyResponse:
+    """Issue a one-time activation key without persisting plaintext."""
+
+    result = await service.issue_key(
+        actor,
+        tenant_id,
+        _metadata(actor, idempotency_key, request_id),
+        payload.expires_at,
+    )
+    return _activation_key_response(result)
+
+
+async def register_installation(
+    payload: RegisterInstallationRequest,
+    service: InstallationApplicationService = Depends(get_installation_service),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=255),
+    request_id: UUID | None = Header(default=None, alias="X-Request-ID"),
+) -> InstallationResponse:
+    """Redeem a bootstrap key and register non-secret runtime metadata."""
+
+    metadata = CommandMetadata.create(
+        actor_id=UUID(int=0),
+        idempotency_key=IdempotencyKey(idempotency_key),
+        request_id=_request_id(request_id),
+        occurred_at=datetime.now(UTC),
+    )
+    installation = await service.register(
+        payload.activation_key.get_secret_value(),
+        metadata,
+        payload.compose_project,
+        str(payload.api_base_url) if payload.api_base_url is not None else None,
+        str(payload.webhook_base_url) if payload.webhook_base_url is not None else None,
+        payload.runtime_version,
+    )
+    return _installation_response(installation)
+
+
+async def get_tenant_installation(
+    tenant_id: UUID,
+    actor: PlatformActor = Depends(get_platform_actor),
+    service: InstallationApplicationService = Depends(get_installation_service),
+) -> InstallationResponse:
+    """Return non-secret installation metadata to platform administrators."""
+
+    installation = await service.get_installation(actor, tenant_id)
+    return _installation_response(installation)
+
+
 router.add_api_route("/health/live", live_health, methods=["GET"], response_model=HealthResponse)
 router.add_api_route("/health/ready", ready_health, methods=["GET"], response_model=HealthResponse)
 router.add_api_route("/v1/tenants", create_tenant, methods=["POST"])
@@ -310,6 +404,21 @@ router.add_api_route(
 router.add_api_route(
     "/v1/tenants/{tenant_id}/audit",
     list_tenant_audit,
+    methods=["GET"],
+)
+router.add_api_route(
+    "/v1/tenants/{tenant_id}/activation-key",
+    issue_activation_key,
+    methods=["POST"],
+)
+router.add_api_route(
+    "/v1/tenant-installations/register",
+    register_installation,
+    methods=["POST"],
+)
+router.add_api_route(
+    "/v1/tenants/{tenant_id}/installation",
+    get_tenant_installation,
     methods=["GET"],
 )
 
@@ -347,8 +456,16 @@ def _status_for_error(error: ApplicationError) -> int:
         return 403
     if error.code == "TENANT_NOT_FOUND":
         return 404
-    if error.code in {"TENANT_ALREADY_EXISTS", "TENANT_IDEMPOTENCY_CONFLICT"}:
+    if error.code in {
+        "TENANT_ALREADY_EXISTS",
+        "TENANT_IDEMPOTENCY_CONFLICT",
+        "INSTALLATION_ALREADY_REGISTERED",
+    }:
         return 409
+    if error.code == "INSTALLATION_NOT_FOUND":
+        return 404
+    if error.code == "ACTIVATION_KEY_INVALID":
+        return 401
     return 422
 
 
@@ -388,16 +505,23 @@ async def http_error_handler(request: Request, error: Exception) -> JSONResponse
 def create_app(
     settings: Settings | None = None,
     service: TenantApplicationService | None = None,
+    installation_service: InstallationApplicationService | None = None,
 ) -> FastAPI:
     """Create the HTTP application and its infrastructure lifecycle."""
 
     resolved_settings = settings or Settings()
     engine: AsyncEngine | None = None
     resolved_service = service
+    resolved_installation_service = installation_service
     if resolved_service is None:
         engine = create_engine(resolved_settings.database_url)
         session_factory = create_session_factory(engine)
         resolved_service = TenantApplicationService(lambda: SqlAlchemyUnitOfWork(session_factory))
+        resolved_installation_service = InstallationApplicationService(
+            lambda: SqlAlchemyUnitOfWork(session_factory)
+        )
+    if resolved_installation_service is None:
+        raise RuntimeError("Installation service must be provided with an injected tenant service")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -411,6 +535,7 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.tenant_service = resolved_service
+    application.state.installation_service = resolved_installation_service
     application.state.database_engine = engine
     application.include_router(router)
     application.add_exception_handler(ApplicationError, application_error_handler)

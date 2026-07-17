@@ -104,3 +104,43 @@ class OutboxEventModel(Base):
     payload: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TenantActivationKeyModel(Base):
+    """Hashed one-time credential for a tenant runtime bootstrap."""
+
+    __tablename__ = "tenant_activation_keys"
+    __table_args__ = (Index("ix_tenant_activation_keys_tenant_status", "tenant_id", "status"),)
+
+    key_id: Mapped[UUID] = mapped_column(primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"), nullable=False
+    )
+    key_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    issued_by: Mapped[UUID] = mapped_column(nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    redeemed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class TenantInstallationModel(Base):
+    """Non-secret metadata for one isolated runtime per tenant."""
+
+    __tablename__ = "tenant_installations"
+    __table_args__ = (UniqueConstraint("tenant_id"),)
+
+    installation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    tenant_id: Mapped[UUID] = mapped_column(
+        ForeignKey("tenants.tenant_id", ondelete="CASCADE"), nullable=False
+    )
+    compose_project: Mapped[str] = mapped_column(String(120), nullable=False)
+    api_base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    webhook_base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    runtime_version: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    registered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_health_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

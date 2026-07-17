@@ -50,5 +50,8 @@ archivos se encuentran en `specification/` sin renombrar ni sobrescribir.
 `part-34-closure/` conserva los 10 archivos internos del ZIP, incluidos sus
 manifiestos, checksums, scripts de verificación y plan de ensamblado.
 
-El cierre no se declara completo: faltan las Partes 01 a 33 para ejecutar el
-ensamblado determinista descrito por el propio paquete.
+La especificación Markdown reconstruida disponible está completa para su uso
+como referencia de implementación. Los archivos fuente ZIP originales de las
+Partes 01 a 33 no se conservan porque fueron extraídos antes de publicar este
+repositorio; el kit de ensamblaje permanece como referencia histórica y de
+integridad.

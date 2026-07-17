@@ -28,6 +28,12 @@ La verificación operativa y el procedimiento de backup/restore están en
 
 ## Estado documental
 
-La entrega documental no está completa: el material disponible contiene la
-especificación Markdown actual, la Parte 34 y el kit, pero faltan las Partes
-01–33 originales para producir un ensamblado final `READY`.
+La especificación Markdown reconstruida está incluida en
+`docs/voiceshop-spec-reconstructed/specification/` y contiene el material
+disponible para implementar el producto. La Parte 34, el kit de ensamblaje y
+los reportes de integridad también están versionados.
+
+Los ZIP originales de las Partes 01–33 no forman parte de esta entrega porque
+fueron extraídos y eliminados antes de publicar el repositorio. Esta ausencia
+de archivos fuente originales no implica que falte la especificación Markdown
+reconstruida utilizada por el proyecto.
