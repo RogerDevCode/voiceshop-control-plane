@@ -18,10 +18,10 @@ diseño de VoiceShop como SaaS single-tenant por instalación.
 - `chatbot` será el runtime de cada tenant.
 - `web_promotion` será la landing comercial.
 
-La implementación todavía no está creada aquí. El siguiente trabajo debe
-comenzar por el control plane: registro, activación, suspensión y
-`decommissioned` de tenants, usando claves iniciales de un solo uso y sin
-acceso directo al socket Docker en la primera etapa.
+La implementación inicial del control plane ya está creada: contratos,
+dominio, persistencia PostgreSQL, aplicación y API HTTP para el ciclo de vida
+de tenants. El provisioning de runtimes seguirá siendo manual y no existe
+acceso directo al socket Docker en esta etapa.
 
 ## Estado documental
 

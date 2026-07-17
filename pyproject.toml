@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "voiceshop-control-plane"
+version = "0.1.0"
+description = "Central control plane for isolated VoiceShop tenant runtimes."
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.16,<2",
+    "asyncpg>=0.30,<1",
+    "fastapi>=0.137.1,<1",
+    "pydantic>=2.13,<3",
+    "pydantic-settings>=2.10,<3",
+    "sqlalchemy>=2.0.51,<2.1",
+    "uvicorn[standard]>=0.35,<1",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28,<1",
+    "pyright>=1.1.411,<2",
+    "pytest>=8.4,<10",
+    "pytest-asyncio>=1.2,<2",
+    "ruff>=0.15.16,<0.16",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/voiceshop_control_plane"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+asyncio_mode = "auto"
+markers = ["integration: requires a running PostgreSQL database"]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = [
+    "docs/source-material",
+    "docs/voiceshop-spec-reconstructed",
+]
+
+[tool.ruff.lint]
+select = ["ANN", "B", "E", "F", "I", "UP"]
+ignore = ["B008"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pyright]
+include = ["src", "tests"]
+exclude = ["**/__pycache__", ".venv"]
+pythonVersion = "3.14"
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
