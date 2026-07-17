@@ -170,6 +170,8 @@ Estado: completada.
 
 ## Fase 5 — Pruebas y verificación operativa
 
+Estado: completada.
+
 ### Tareas
 
 1. Crear pruebas unitarias de value objects y FSM.
@@ -197,6 +199,16 @@ Estado: completada.
 - Ruff, Pyright y pytest pasan en CI.
 - Existe documentación reproducible para levantar, migrar, probar y detener
   el control plane.
+
+Verificación realizada:
+
+- 23 pruebas pasan con PostgreSQL 18 real.
+- `alembic upgrade head` es repetible y `alembic check` no detecta diferencias.
+- El workflow `.github/workflows/ci.yml` ejecuta instalación bloqueada,
+  migraciones, lint, formato, tipado estricto y pruebas.
+- El runbook documenta aceptación HTTP y backup/restore.
+- Un backup restaurado en una base temporal permitió consultar los datos y la
+  base temporal fue eliminada al finalizar.
 
 ## Orden de implementación
 

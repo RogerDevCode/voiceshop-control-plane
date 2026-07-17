@@ -135,7 +135,13 @@ class TenantApplicationService:
             if tenant is None:
                 result = TenantCommandResult.rejected(command_id, TenantNotFound())
                 return await self._finish(
-                    uow, command.metadata, scope, payload_hash, result, "TenantTransition"
+                    uow,
+                    command.metadata,
+                    scope,
+                    payload_hash,
+                    result,
+                    "TenantTransition",
+                    tenant_id=command.tenant_id.value,
                 )
 
             try:
@@ -149,7 +155,13 @@ class TenantApplicationService:
             except DomainError as error:
                 result = self._rejected_domain(command_id, error)
                 return await self._finish(
-                    uow, command.metadata, scope, payload_hash, result, "TenantTransition"
+                    uow,
+                    command.metadata,
+                    scope,
+                    payload_hash,
+                    result,
+                    "TenantTransition",
+                    tenant_id=command.tenant_id.value,
                 )
 
             event_ids = tuple(event.event_id for event in tenant.peek_events())
@@ -161,7 +173,13 @@ class TenantApplicationService:
                 event_ids,
             )
             return await self._finish(
-                uow, command.metadata, scope, payload_hash, result, "TenantTransition"
+                uow,
+                command.metadata,
+                scope,
+                payload_hash,
+                result,
+                "TenantTransition",
+                tenant_id=command.tenant_id.value,
             )
 
     async def get_tenant(self, actor: PlatformActor, tenant_id: TenantId) -> Tenant:
@@ -250,6 +268,7 @@ class TenantApplicationService:
         payload_hash: str,
         result: TenantCommandResult,
         action: str,
+        tenant_id: UUID | None = None,
     ) -> TenantCommandResult:
         """Persist idempotency and audit evidence before committing a command."""
 
@@ -257,7 +276,7 @@ class TenantApplicationService:
         await uow.audit.add(
             AuditRecord(
                 event_id=uuid4(),
-                tenant_id=result.aggregate_id,
+                tenant_id=tenant_id if tenant_id is not None else result.aggregate_id,
                 action=action,
                 actor_id=metadata.actor_id,
                 request_id=metadata.request_id,

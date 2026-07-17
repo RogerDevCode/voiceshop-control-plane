@@ -13,6 +13,9 @@ uv run pyright
 uv run uvicorn voiceshop_control_plane.main:app --reload
 ```
 
+La aceptación operativa completa, incluido el procedimiento de backup y
+restore, está en [`docs/acceptance-runbook.md`](acceptance-runbook.md).
+
 La API expone health, lifecycle de tenants y auditoría. La autenticación
 inicial de plataforma usa `X-Platform-Actor-ID` y
 `X-Platform-Permissions`; se reemplazará por el adaptador de identidad formal

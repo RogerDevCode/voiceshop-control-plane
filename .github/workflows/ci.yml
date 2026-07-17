@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: voiceshop_control_plane
+          POSTGRES_USER: voiceshop
+          POSTGRES_PASSWORD: voiceshop
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U voiceshop -d voiceshop_control_plane"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      VSHOP_DATABASE_URL: postgresql+asyncpg://voiceshop:voiceshop@localhost:5432/voiceshop_control_plane
+      VSHOP_TEST_DATABASE_URL: postgresql+asyncpg://voiceshop:voiceshop@localhost:5432/voiceshop_control_plane
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          version: latest
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.14
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Apply migrations from empty database
+        run: uv run alembic upgrade head
+
+      - name: Verify migrations are current
+        run: uv run alembic check
+
+      - name: Ruff lint
+        run: uv run ruff check .
+
+      - name: Ruff format
+        run: uv run ruff format --check .
+
+      - name: Pyright strict typing
+        run: uv run pyright
+
+      - name: Test suite
+        run: uv run pytest
+
+      - name: Verify migration is repeatable
+        run: uv run alembic upgrade head
